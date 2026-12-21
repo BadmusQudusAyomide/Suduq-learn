@@ -98,7 +98,6 @@ func (s *Store) AddMessage(ctx context.Context, userID, conversationID, courseID
 	})
 	if err == nil {
 		_, _ = s.Pool.Exec(ctx, `UPDATE tutor_conversations SET updated_at=now() WHERE id=$1 AND owner_user_id=$2`, conversationID, userID)
-		if role == "assistant" { _ = s.RecordAIUsage(ctx, userID, courseID, "tutor", model, 0, 0) }
 	}
 	return &m, err
 }
