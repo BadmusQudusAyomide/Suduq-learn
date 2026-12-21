@@ -1,0 +1,6 @@
+package store
+import("context";"fmt";"time";"github.com/jackc/pgx/v5")
+type VoiceSession struct{ID string `json:"id"`;CourseID string `json:"courseId"`;Mode string `json:"mode"`;Topic *string `json:"topic,omitempty"`;StartedAt time.Time `json:"startedAt"`;EndedAt *time.Time `json:"endedAt,omitempty"`;Status string `json:"status"`}
+func(s *Store)CreateVoiceSession(ctx context.Context,uid,cid,mode string,topic *string)(*VoiceSession,error){if _,e:=s.GetCourse(ctx,uid,cid);e!=nil{return nil,fmt.Errorf("COURSE_FORBIDDEN")};var v VoiceSession;e:=s.WithUser(ctx,uid,func(tx pgx.Tx)error{return tx.QueryRow(ctx,`INSERT INTO voice_sessions(owner_user_id,course_id,mode,topic) VALUES($1,$2,$3,$4) RETURNING id,course_id,mode,topic,started_at,status`,uid,cid,mode,topic).Scan(&v.ID,&v.CourseID,&v.Mode,&v.Topic,&v.StartedAt,&v.Status)});return &v,e}
+func(s *Store)EndVoiceSession(ctx context.Context,uid,id string)error{_,e:=s.Pool.Exec(ctx,`UPDATE voice_sessions SET status='ended',ended_at=now() WHERE id=$1 AND owner_user_id=$2`,id,uid);return e}
+func(s *Store)AddVoiceTurn(ctx context.Context,uid,sid,role,text string)error{_,e:=s.Pool.Exec(ctx,`INSERT INTO voice_turns(session_id,owner_user_id,role,transcript) SELECT $1,$2,$3,$4 WHERE EXISTS(SELECT 1 FROM voice_sessions WHERE id=$1 AND owner_user_id=$2)`,sid,uid,role,text);return e}

@@ -1,0 +1,6 @@
+export class NotCourseOwnerError extends Error { constructor() { super('COURSE_FORBIDDEN'); this.name = 'NotCourseOwnerError' } }
+export type OwnedCourse = { id: string; ownerUserId: string; code: string; title: string; status: 'active' | 'archived' }
+export function assertCourseOwner(course: OwnedCourse | null | undefined, userId: string): OwnedCourse { if (!course || course.ownerUserId !== userId) throw new NotCourseOwnerError(); return course }
+export function canAccessPersonalData(dataOwnerId: string, requesterId: string) { return dataOwnerId === requesterId }
+export function normalizeCourseCode(code: string) { const normalized = code.trim().toUpperCase(); if (!/^[A-Z0-9][A-Z0-9 ._-]{1,19}$/.test(normalized)) throw new Error('COURSE_CODE_INVALID'); return normalized }
+export function validateCourseInput(input: { code?: unknown; title?: unknown; creditUnits?: unknown }) { if (typeof input.code !== 'string' || !input.code.trim()) throw new Error('COURSE_CODE_REQUIRED'); if (typeof input.title !== 'string' || input.title.trim().length < 2) throw new Error('COURSE_TITLE_REQUIRED'); if (input.creditUnits !== undefined && (!Number.isInteger(input.creditUnits) || Number(input.creditUnits) < 1 || Number(input.creditUnits) > 30)) throw new Error('CREDIT_UNITS_INVALID') }

@@ -1,0 +1,5 @@
+import { describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { assertCourseOwner, canAccessPersonalData, normalizeCourseCode } from './coursePolicy'
+const alice = '00000000-0000-0000-0000-000000000001'; const bob = '00000000-0000-0000-0000-000000000002'; const course = { id: 'course-1', ownerUserId: alice, code: 'CSC 301', title: 'Operating Systems', status: 'active' as const }
+describe('course ownership policy', () => { it('allows the owner to access an owned course', () => assert.equal(assertCourseOwner(course, alice), course)); it('denies a different student access to the course', () => assert.throws(() => assertCourseOwner(course, bob), /COURSE_FORBIDDEN/)); it('denies missing courses without revealing whether they exist', () => assert.throws(() => assertCourseOwner(null, bob), /COURSE_FORBIDDEN/)); it('keeps personal records private to their owner', () => { assert.equal(canAccessPersonalData(alice, alice), true); assert.equal(canAccessPersonalData(alice, bob), false) }); it('normalizes course codes without making them globally unique', () => assert.equal(normalizeCourseCode(' csc 301 '), 'CSC 301')) })
