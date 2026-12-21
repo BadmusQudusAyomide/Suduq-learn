@@ -67,6 +67,9 @@
 @media (max-width: 700px) { .auth-screen { display: block; } .auth-aside { min-height: auto; padding: 22px 20px; } .auth-aside-copy { margin: 42px 0 28px; } .auth-aside h1 { font-size: 31px; } .auth-aside p, .auth-proof, .auth-aside > small { display: none; } .auth-panel { padding: 30px 20px 45px; } .mobile-auth-brand { display: block; margin-bottom: 32px; } .auth-panel .auth-brand { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
 @media (max-width: 600px) { .tutor-course-bar { align-items: stretch; flex-direction: column; } .tutor-course-bar select { width: 100%; min-width: 0; } }
+.planner-actions { display: flex; align-items: center; gap: 8px; }
+.planner-course-select { max-width: 180px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--text); padding: 8px 9px; font-size: 11px; }
+@media (max-width: 600px) { .planner-actions { width: 100%; } .planner-actions .button { flex: 1; } .planner-course-select { max-width: none; width: 100%; margin-top: 10px; } }
 
 /* Conversation-first AI Tutor layout */
 .tutor-workspace .section-header { margin-bottom: 18px; }
