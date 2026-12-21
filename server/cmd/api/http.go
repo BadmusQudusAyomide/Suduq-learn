@@ -208,7 +208,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, err)
 		return
 	}
-	h.setSession(w, token)
+	h.setSession(w, r, token)
 	h.json(w, http.StatusCreated, map[string]any{"data": map[string]any{"user": user}})
 }
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -221,7 +221,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		h.error(w, http.StatusUnauthorized, "UNAUTHORIZED")
 		return
 	}
-	h.setSession(w, token)
+	h.setSession(w, r, token)
 	h.json(w, http.StatusOK, map[string]any{"data": map[string]any{"user": user}})
 }
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -229,9 +229,9 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		_ = h.db.RevokeSession(r.Context(), token)
 	}
-	secure := os.Getenv("NODE_ENV") == "production"
+	secure := requestIsHTTPS(r)
 	sameSite := http.SameSiteLaxMode
-	if secure {
+	if secure && os.Getenv("NODE_ENV") == "production" {
 		sameSite = http.SameSiteNoneMode
 	}
 	http.SetCookie(w, &http.Cookie{Name: "examprep_session", MaxAge: -1, Path: "/", HttpOnly: true, Secure: secure, SameSite: sameSite})
@@ -364,13 +364,16 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, value any) bool
 	}
 	return true
 }
-func (h *Handler) setSession(w http.ResponseWriter, token string) {
-	secure := os.Getenv("NODE_ENV") == "production"
+func (h *Handler) setSession(w http.ResponseWriter, r *http.Request, token string) {
+	secure := requestIsHTTPS(r)
 	sameSite := http.SameSiteLaxMode
-	if secure {
+	if secure && os.Getenv("NODE_ENV") == "production" {
 		sameSite = http.SameSiteNoneMode
 	}
 	http.SetCookie(w, &http.Cookie{Name: "examprep_session", Value: token, MaxAge: 14 * 24 * 60 * 60, Path: "/", HttpOnly: true, Secure: secure, SameSite: sameSite})
+}
+func requestIsHTTPS(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]), "https")
 }
 func (h *Handler) json(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
