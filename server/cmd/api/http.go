@@ -4,9 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
+	"time"
 
 	"examprep/server/internal/security"
 	"examprep/server/internal/store"
@@ -14,21 +17,64 @@ import (
 )
 
 type Handler struct {
-	db     *store.Store
-	origin string
+	db      *store.Store
+	origin  string
+	limiter *requestLimiter
+}
+
+type requestLimiter struct {
+	mu      sync.Mutex
+	windows map[string]rateWindow
+}
+type rateWindow struct {
+	started time.Time
+	count   int
+}
+
+func (l *requestLimiter) allow(key string, limit int) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	w := l.windows[key]
+	if w.started.IsZero() || now.Sub(w.started) >= time.Minute {
+		l.windows[key] = rateWindow{started: now, count: 1}
+		return true
+	}
+	if w.count >= limit {
+		return false
+	}
+	w.count++
+	l.windows[key] = w
+	return true
 }
 
 func NewHandler(db *store.Store, origin string) http.Handler {
-	h := &Handler{db: db, origin: origin}
+	h := &Handler{db: db, origin: origin, limiter: &requestLimiter{windows: map[string]rateWindow{}}}
 	return h
 }
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 	w.Header().Set("Access-Control-Allow-Origin", h.origin)
 	w.Header().Set("Access-Control-Allow-Credentials", "true")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	client := r.RemoteAddr
+	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
+		client = host
+	}
+	limit := 120
+	if strings.Contains(r.URL.Path, "/auth/") {
+		limit = 10
+	}
+	if !h.limiter.allow(client+":"+r.URL.Path, limit) {
+		h.error(w, http.StatusTooManyRequests, "RATE_LIMITED")
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, "/api/v1/") {

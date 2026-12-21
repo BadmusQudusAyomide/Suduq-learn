@@ -1,17 +1,21 @@
 # ExamPrep
 
-ExamPrep is the Suduq Learn student examination-preparation platform. The current repository contains the Phase 0 architecture documents, the Phase 1 frontend application shell, and the Phase 2 authentication/course workspace service.
+ExamPrep is the Suduq Learn student examination-preparation platform. It contains the React/Vite frontend, Go API, Neon PostgreSQL migrations, Python document/recording workers, Gemini integration, personal learning engine, and optional course collaboration.
 
 ## Run locally
 
 ```bash
 npm install
+Copy-Item .env.example .env
+# Edit .env with DATABASE_URL and Gemini credentials.
+npm run db:migrate
+npm run server:start
 npm run dev
 ```
 
-The remaining learning surfaces use mock data from `src/data/mockData.ts`. Document processing, Gemini, and learning persistence are intentionally not connected yet; authentication and course persistence are implemented in the Go Phase 2 API.
+Some legacy presentation sections still use clearly isolated fallback data from `src/data/mockData.ts`; do not treat those values as persisted student data. Authenticated course, document, tutor, assessment, learning-plan, recording, voice-token, and sharing APIs are served by the Go API.
 
-The Phase 2 Go API is in `server/`. Apply `server/migrations/001_phase2_auth_courses.sql` to Neon, set `DATABASE_URL` to the Neon pooled connection string, then run `npm run server:start`. See `.env.example`; the frontend uses `VITE_API_BASE_URL` or defaults to `http://127.0.0.1:8787`.
+The Go API is in `server/`. The migration runner applies all numbered migrations, including the current Phase 10 usage table. Keep `.env` out of source control; `.gitignore` excludes it and `.env.example` contains placeholders only. The frontend uses `VITE_API_BASE_URL` or defaults to `http://127.0.0.1:8787`.
 
 ## Build
 
@@ -29,3 +33,13 @@ npm run build
 ## Phase 3 services
 
 The Go API owns authenticated uploads and course-scoped retrieval. A separate Python worker handles PDF/PPTX/DOCX/TXT extraction, chunking, and Gemini embeddings. See [docs/PHASE_3_IMPLEMENTATION.md](docs/PHASE_3_IMPLEMENTATION.md).
+
+## Verification
+
+```bash
+npm run build
+npm run test:server
+python -m pytest worker/tests -q
+```
+
+For production, put the API behind HTTPS, configure a fixed `WEB_ORIGIN`, use a managed/private storage backend, run workers separately, and test with real lecture materials before allowing examination use.
