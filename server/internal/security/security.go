@@ -13,7 +13,7 @@ import (
 )
 
 func HashPassword(password string) (string, error) {
-	if len(password) < 10 { return "", fmt.Errorf("PASSWORD_TOO_SHORT") }
+	if len(password) < 8 { return "", fmt.Errorf("PASSWORD_TOO_SHORT") }
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	return string(hash), err
 }
