@@ -1,0 +1,54 @@
+services:
+  - type: web
+    name: examprep-api
+    runtime: go
+    rootDir: server
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./cmd/migrate
+    preDeployCommand: ./migrate
+    startCommand: ./app
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: STORAGE_ROOT
+        value: /var/data/storage/private
+      - key: DOCUMENT_MAX_BYTES
+        value: "52428800"
+      - key: RECORDING_MAX_BYTES
+        value: "524288000"
+    disk:
+      name: examprep-storage
+      mountPath: /var/data
+      sizeGB: 10
+  - type: worker
+    name: examprep-document-worker
+    runtime: python
+    rootDir: worker
+    buildCommand: pip install -r requirements.txt
+    startCommand: python worker.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STORAGE_ROOT
+        value: /var/data/storage/private
+  - type: worker
+    name: examprep-recording-worker
+    runtime: python
+    rootDir: worker
+    buildCommand: pip install -r requirements.txt
+    startCommand: python recording_worker.py
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: STORAGE_ROOT
+        value: /var/data/storage/private

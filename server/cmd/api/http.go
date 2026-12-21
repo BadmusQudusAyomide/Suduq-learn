@@ -61,6 +61,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Credentials", "true")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 	w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,DELETE,OPTIONS")
+	if r.URL.Path == "/healthz" && r.Method == http.MethodGet {
+		h.json(w, http.StatusOK, map[string]any{"status": "ok"})
+		return
+	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -225,7 +229,12 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	if token != "" {
 		_ = h.db.RevokeSession(r.Context(), token)
 	}
-	http.SetCookie(w, &http.Cookie{Name: "examprep_session", MaxAge: -1, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	secure := os.Getenv("NODE_ENV") == "production"
+	sameSite := http.SameSiteLaxMode
+	if secure {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(w, &http.Cookie{Name: "examprep_session", MaxAge: -1, Path: "/", HttpOnly: true, Secure: secure, SameSite: sameSite})
 	h.json(w, http.StatusOK, map[string]any{"data": map[string]bool{"loggedOut": true}})
 }
 func (h *Handler) recovery(w http.ResponseWriter, r *http.Request) {
@@ -357,7 +366,11 @@ func (h *Handler) decode(w http.ResponseWriter, r *http.Request, value any) bool
 }
 func (h *Handler) setSession(w http.ResponseWriter, token string) {
 	secure := os.Getenv("NODE_ENV") == "production"
-	http.SetCookie(w, &http.Cookie{Name: "examprep_session", Value: token, MaxAge: 14 * 24 * 60 * 60, Path: "/", HttpOnly: true, Secure: secure, SameSite: http.SameSiteLaxMode})
+	sameSite := http.SameSiteLaxMode
+	if secure {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(w, &http.Cookie{Name: "examprep_session", Value: token, MaxAge: 14 * 24 * 60 * 60, Path: "/", HttpOnly: true, Secure: secure, SameSite: sameSite})
 }
 func (h *Handler) json(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
