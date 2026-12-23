@@ -2,10 +2,10 @@ services:
   - type: web
     name: examprep-api
     runtime: go
-    rootDir: .
-    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./server/cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./server/cmd/migrate && python3 -m pip install -r worker/requirements.txt
+    rootDir: server
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./cmd/migrate && python3 -m pip install -r ../worker/requirements.txt
     preDeployCommand: ./migrate
-    startCommand: sh -c 'while true; do python3 worker/worker.py; sleep 5; done & exec ./app'
+    startCommand: sh -c 'while true; do python3 ../worker/worker.py; sleep 5; done & exec ./app'
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
