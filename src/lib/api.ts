@@ -32,6 +32,7 @@ export const api = {
   uploadRecording: (courseId: string, form: FormData) => request<{ recording: Recording }>(`/api/v1/courses/${courseId}/recordings`, { method: 'POST', body: form, headers: {} }),
   documents: (courseId: string) => request<{ documents: CourseDocument[] }>(`/api/v1/courses/${courseId}/documents`),
   uploadDocument: (courseId: string, form: FormData) => request<{ document: CourseDocument; job: DocumentJob }>(`/api/v1/courses/${courseId}/documents`, { method: 'POST', body: form, headers: {} }),
+  deleteDocument: (documentId: string) => request<{ deleted: boolean }>(`/api/v1/documents/${documentId}`, { method: 'DELETE' }),
   learningOverview: () => request<{ tasks: StudyTask[]; generatedAt: string }>('/api/v1/learning/overview'),
   courseMastery: (courseId: string) => request<{ mastery: TopicMastery[]; formula: string }>(`/api/v1/courses/${courseId}/mastery`),
   generateStudyPlan: (courseId: string, days = 7, dailyMinutes = 60) => request<{ tasks: StudyTask[] }>(`/api/v1/courses/${courseId}/study-plan/generate`, { method: 'POST', body: JSON.stringify({ days, dailyMinutes }) }),

@@ -37,6 +37,14 @@ func (s *Store) CreateDocument(ctx context.Context, userID, courseID, title, fil
 }
 func (s *Store) ListDocuments(ctx context.Context, userID, courseID string) ([]Document,error) { if _,err:=s.GetCourse(ctx,userID,courseID);err!=nil{return nil,fmt.Errorf("COURSE_FORBIDDEN")}; rows,err:=s.Pool.Query(ctx,documentSelect+` WHERE owner_user_id=$1 AND course_id=$2 ORDER BY created_at DESC`,userID,courseID);if err!=nil{return nil,err};defer rows.Close();out:=[]Document{};for rows.Next(){d,err:=scanDocument(rows);if err!=nil{return nil,err};out=append(out,*d)};return out,rows.Err() }
 func (s *Store) GetDocument(ctx context.Context,userID,documentID string)(*Document,error){return scanDocument(s.Pool.QueryRow(ctx,documentSelect+` WHERE id=$1 AND owner_user_id=$2`,documentID,userID))}
+func (s *Store) DeleteDocument(ctx context.Context, userID, documentID string) (string, error) {
+	var storageKey string
+	err := s.WithUser(ctx, userID, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `DELETE FROM course_documents WHERE id=$1 AND owner_user_id=$2 RETURNING storage_key`, documentID, userID).Scan(&storageKey)
+	})
+	if err != nil { return "", err }
+	return storageKey, nil
+}
 func (s *Store) GetJob(ctx context.Context,userID,jobID string)(*DocumentJob,error){var j DocumentJob;err:=s.Pool.QueryRow(ctx,`SELECT id,document_id,status,attempts,error_message,created_at,completed_at FROM document_jobs WHERE id=$1 AND owner_user_id=$2`,jobID,userID).Scan(&j.ID,&j.DocumentID,&j.Status,&j.Attempts,&j.ErrorMessage,&j.CreatedAt,&j.CompletedAt);return &j,err}
 
 func (s *Store) SearchChunks(ctx context.Context, userID, courseID, query, vector string, limit int) ([]RetrievalChunk,error) {
