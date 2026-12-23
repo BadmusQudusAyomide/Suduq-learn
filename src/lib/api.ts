@@ -30,6 +30,8 @@ export const api = {
   voiceToken: (courseId: string, mode: string, topic: string) => request<{ session: { id: string }; token: string; model: string }>(`/api/v1/courses/${courseId}/voice/token`, { method: 'POST', body: JSON.stringify({ mode, topic }) }),
   endVoice: (id: string) => request<void>(`/api/v1/voice-sessions/${id}`, { method: 'DELETE' }),
   uploadRecording: (courseId: string, form: FormData) => request<{ recording: Recording }>(`/api/v1/courses/${courseId}/recordings`, { method: 'POST', body: form, headers: {} }),
+  documents: (courseId: string) => request<{ documents: CourseDocument[] }>(`/api/v1/courses/${courseId}/documents`),
+  uploadDocument: (courseId: string, form: FormData) => request<{ document: CourseDocument; job: DocumentJob }>(`/api/v1/courses/${courseId}/documents`, { method: 'POST', body: form, headers: {} }),
   learningOverview: () => request<{ tasks: StudyTask[]; generatedAt: string }>('/api/v1/learning/overview'),
   courseMastery: (courseId: string) => request<{ mastery: TopicMastery[]; formula: string }>(`/api/v1/courses/${courseId}/mastery`),
   generateStudyPlan: (courseId: string, days = 7, dailyMinutes = 60) => request<{ tasks: StudyTask[] }>(`/api/v1/courses/${courseId}/study-plan/generate`, { method: 'POST', body: JSON.stringify({ days, dailyMinutes }) }),
@@ -46,6 +48,8 @@ export type PracticeSet = { id: string; courseId: string; title: string; difficu
 export type PracticeQuestion = { id: string; position: number; type: string; prompt: string; options: string[]; marks: number; topic?: string }
 export type Attempt = { id: string; setId: string; status: string; durationSeconds: number; startedAt: string; score?: number; totalMarks: number }
 export type Recording = { id: string; courseId: string; title: string; originalFilename: string; processingStatus: string; transcriptStatus: string; durationSeconds?: number; createdAt: string }
+export type CourseDocument = { id: string; courseId: string; ownerUserId: string; title: string; originalFilename: string; mimeType: string; category: string; status: string; pageCount?: number; lowTextPages?: number[]; errorMessage?: string | null; createdAt: string; processedAt?: string | null }
+export type DocumentJob = { id: string; documentId: string; status: string; attempts: number; errorMessage?: string | null; createdAt: string; completedAt?: string | null }
 export type TranscriptSegment = { id: string; startSeconds: number; endSeconds: number; text: string; speakerLabel?: string }
 export type StudyTask = { id: string; courseId: string; topicId?: string; title: string; type: string; scheduledDate: string; estimatedMinutes: number; priority: number; status: string }
 export type TopicMastery = { topicId: string; topicName: string; accuracy: number; difficulty: number; recall: number; recency: number; consistency: number; mastery: number; confidence: string; attempts: number; nextReviewAt: string }
