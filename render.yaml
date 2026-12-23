@@ -2,10 +2,10 @@ services:
   - type: web
     name: examprep-api
     runtime: go
-    rootDir: server
-    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./cmd/migrate
+    rootDir: .
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./server/cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./server/cmd/migrate && python3 -m pip install -r worker/requirements.txt
     preDeployCommand: ./migrate
-    startCommand: ./app
+    startCommand: sh -c 'while true; do python3 worker/worker.py; sleep 5; done & exec ./app'
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
@@ -26,37 +26,3 @@ services:
         value: "52428800"
       - key: RECORDING_MAX_BYTES
         value: "524288000"
-  - type: worker
-    name: examprep-document-worker
-    runtime: python
-    rootDir: worker
-    buildCommand: pip install -r requirements.txt
-    startCommand: python worker.py
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false
-  - type: worker
-    name: examprep-recording-worker
-    runtime: python
-    rootDir: worker
-    buildCommand: pip install -r requirements.txt
-    startCommand: python recording_worker.py
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: CLOUDINARY_CLOUD_NAME
-        sync: false
-      - key: CLOUDINARY_API_KEY
-        sync: false
-      - key: CLOUDINARY_API_SECRET
-        sync: false
