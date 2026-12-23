@@ -3,7 +3,7 @@ import json, os, time, urllib.request, urllib.error
 class GeminiEmbeddingService:
     def __init__(self, api_key=None, model=None, dimensions=None, timeout=30):
         self.api_key = api_key or os.getenv("GEMINI_API_KEY", "")
-        self.model = model or os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2")
+        self.model = model or os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001")
         self.dimensions = int(dimensions or os.getenv("GEMINI_EMBEDDING_DIMENSIONS", "768"))
         self.timeout = timeout
 
@@ -21,7 +21,8 @@ class GeminiEmbeddingService:
                     if not values: raise RuntimeError("GEMINI_EMPTY_EMBEDDING")
                     return values, result.get("usageMetadata", {})
             except urllib.error.HTTPError as error:
-                last = RuntimeError(f"GEMINI_HTTP_{error.code}")
+                detail = error.read().decode("utf-8", errors="replace")[:500]
+                last = RuntimeError(f"GEMINI_HTTP_{error.code}: {detail}")
                 if error.code not in (429, 500, 502, 503, 504): raise last
             except (urllib.error.URLError, TimeoutError) as error:
                 last = error

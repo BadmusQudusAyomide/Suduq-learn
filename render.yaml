@@ -3,9 +3,9 @@ services:
     name: examprep-api
     runtime: go
     rootDir: server
-    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./cmd/migrate && python3 -m pip install -r ../worker/requirements.txt
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app ./cmd/api && go build -tags netgo -ldflags '-s -w' -o migrate ./cmd/migrate && python3 -m venv .venv && .venv/bin/python -m pip install --upgrade pip && .venv/bin/pip install -r ../worker/requirements.txt
     preDeployCommand: ./migrate
-    startCommand: sh -c 'while true; do python3 ../worker/worker.py; sleep 5; done & exec ./app'
+    startCommand: sh -c 'while true; do .venv/bin/python ../worker/worker.py; sleep 5; done & exec ./app'
     healthCheckPath: /healthz
     envVars:
       - key: DATABASE_URL
@@ -14,6 +14,10 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: GEMINI_EMBEDDING_DIMENSIONS
+        value: "768"
       - key: NODE_ENV
         value: production
       - key: CLOUDINARY_CLOUD_NAME
