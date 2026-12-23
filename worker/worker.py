@@ -1,6 +1,7 @@
 """Small, restart-safe document worker for Neon-backed processing jobs."""
-import hashlib, json, logging, os, time
+import hashlib, json, logging, os, time, tempfile, urllib.request
 from pathlib import Path
+from urllib.parse import urlparse
 import psycopg
 from extractor import extract_document, chunk_units
 from gemini_service import GeminiEmbeddingService
@@ -9,6 +10,12 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(
 log = logging.getLogger("examprep.worker")
 
 def storage_path(key):
+    if key.startswith("https://") or key.startswith("http://"):
+        suffix = Path(urlparse(key).path).suffix or ".bin"
+        handle = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+        handle.close()
+        urllib.request.urlretrieve(key, handle.name)
+        return Path(handle.name)
     root = Path(os.getenv("STORAGE_ROOT", "storage/private")); clean = Path(key).name
     if clean != key: raise ValueError("invalid storage key")
     return root / clean

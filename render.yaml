@@ -16,16 +16,16 @@ services:
         sync: false
       - key: NODE_ENV
         value: production
-      - key: STORAGE_ROOT
-        value: /var/data/storage/private
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
       - key: DOCUMENT_MAX_BYTES
         value: "52428800"
       - key: RECORDING_MAX_BYTES
         value: "524288000"
-    disk:
-      name: examprep-storage
-      mountPath: /var/data
-      sizeGB: 10
   - type: worker
     name: examprep-document-worker
     runtime: python
@@ -37,8 +37,12 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: STORAGE_ROOT
-        value: /var/data/storage/private
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
   - type: worker
     name: examprep-recording-worker
     runtime: python
@@ -50,5 +54,9 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-      - key: STORAGE_ROOT
-        value: /var/data/storage/private
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false

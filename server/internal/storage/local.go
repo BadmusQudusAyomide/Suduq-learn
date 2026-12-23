@@ -1,20 +1,30 @@
 package storage
 
 import (
+	"bytes"
+	"crypto/sha1"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"time"
 )
 
 type Local struct {
 	Root     string
 	MaxBytes int64
+	cloudName string
+	apiKey string
+	apiSecret string
 }
 
 func NewLocal(root string, maxBytes int64) *Local {
@@ -24,7 +34,7 @@ func NewLocal(root string, maxBytes int64) *Local {
 	if maxBytes <= 0 {
 		maxBytes = 50 << 20
 	}
-	return &Local{Root: root, MaxBytes: maxBytes}
+	return &Local{Root: root, MaxBytes: maxBytes, cloudName: os.Getenv("CLOUDINARY_CLOUD_NAME"), apiKey: os.Getenv("CLOUDINARY_API_KEY"), apiSecret: os.Getenv("CLOUDINARY_API_SECRET")}
 }
 func (s *Local) Save(file multipart.File, filename string) (string, int64, string, error) {
 	ext := strings.ToLower(filepath.Ext(filename))
@@ -32,6 +42,7 @@ func (s *Local) Save(file multipart.File, filename string) (string, int64, strin
 	if !allowed[ext] {
 		return "", 0, "", fmt.Errorf("UNSUPPORTED_DOCUMENT_TYPE")
 	}
+	if s.cloudName != "" && s.apiKey != "" && s.apiSecret != "" { return s.uploadCloudinary(file, filename, "raw") }
 	if err := os.MkdirAll(s.Root, 0700); err != nil {
 		return "", 0, "", err
 	}
@@ -78,6 +89,7 @@ func (s *Local) SaveMedia(file multipart.File, filename string) (string, int64, 
 	if !allowed[ext] {
 		return "", 0, "", fmt.Errorf("UNSUPPORTED_RECORDING_TYPE")
 	}
+	if s.cloudName != "" && s.apiKey != "" && s.apiSecret != "" { return s.uploadCloudinary(file, filename, "video") }
 	if err := os.MkdirAll(s.Root, 0700); err != nil {
 		return "", 0, "", err
 	}
@@ -104,3 +116,26 @@ func (s *Local) SaveMedia(file multipart.File, filename string) (string, int64, 
 	}
 	return key, n, hex.EncodeToString(h.Sum(nil)), nil
 }
+
+func (s *Local) uploadCloudinary(file multipart.File, filename, resourceType string) (string, int64, string, error) {
+	timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+	folder := "suduq-learn"
+	publicID := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename)) + "-" + timestamp + "-" + randomHex()
+	if resourceType == "raw" { publicID += filepath.Ext(filename) }
+	params := "folder=" + url.QueryEscape(folder) + "&public_id=" + url.QueryEscape(publicID) + "&timestamp=" + timestamp
+	h := sha1.Sum([]byte(params + s.apiSecret))
+	form := &bytes.Buffer{}
+	writer := multipart.NewWriter(form)
+	part, err := writer.CreateFormFile("file", filepath.Base(filename)); if err != nil { return "", 0, "", err }
+	n, err := io.Copy(io.MultiWriter(part), io.LimitReader(file, s.MaxBytes+1)); if err != nil { return "", 0, "", err }; if n > s.MaxBytes { return "", 0, "", fmt.Errorf("DOCUMENT_TOO_LARGE") }
+	_ = writer.WriteField("api_key", s.apiKey); _ = writer.WriteField("timestamp", timestamp); _ = writer.WriteField("folder", folder); _ = writer.WriteField("public_id", publicID); _ = writer.WriteField("signature", hex.EncodeToString(h[:]))
+	if err := writer.Close(); err != nil { return "", 0, "", err }
+	endpoint := "https://api.cloudinary.com/v1_1/" + url.PathEscape(s.cloudName) + "/" + resourceType + "/upload"
+	req, err := http.NewRequest(http.MethodPost, endpoint, form); if err != nil { return "", 0, "", err }; req.Header.Set("Content-Type", writer.FormDataContentType())
+	resp, err := http.DefaultClient.Do(req); if err != nil { return "", 0, "", err }; defer resp.Body.Close()
+	var payload struct { SecureURL string `json:"secure_url"`; Bytes int64 `json:"bytes"`; Error *struct { Message string `json:"message"` } `json:"error"` }
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil { return "", 0, "", err }; if resp.StatusCode >= 300 || payload.SecureURL == "" { if payload.Error != nil { return "", 0, "", fmt.Errorf("CLOUDINARY_UPLOAD_FAILED: %s", payload.Error.Message) }; return "", 0, "", fmt.Errorf("CLOUDINARY_UPLOAD_FAILED") }
+	if payload.Bytes > 0 { n = payload.Bytes }; checksum := sha256.Sum256([]byte(payload.SecureURL)); return payload.SecureURL, n, hex.EncodeToString(checksum[:]), nil
+}
+
+func randomHex() string { random := make([]byte, 8); if _, err := rand.Read(random); err != nil { return strconv.FormatInt(time.Now().UnixNano(), 10) }; return hex.EncodeToString(random) }

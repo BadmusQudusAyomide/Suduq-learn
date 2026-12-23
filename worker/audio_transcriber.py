@@ -1,5 +1,5 @@
 """Bounded audio transcription worker. Gemini receives one generated audio chunk per request."""
-import base64,json,os,subprocess,tempfile,time,urllib.request
+import base64,json,os,subprocess,tempfile,time,urllib.request,urllib.parse
 from pathlib import Path
 def chunks(path:Path, directory:Path):
     seconds=int(os.getenv("AUDIO_CHUNK_SECONDS","600"));out=directory/"chunk_%03d.m4a";subprocess.run([os.getenv("FFMPEG_PATH","ffmpeg"),"-y","-i",str(path),"-f","segment","-segment_time",str(seconds),"-c:a","aac","-b:a","64k",str(out)],check=True,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);return sorted(directory.glob("chunk_*.m4a")),seconds
@@ -19,9 +19,16 @@ def process_recording(conn,recording_id,owner_id,storage_root):
     row=conn.execute("SELECT storage_key FROM course_recordings WHERE id=%s AND owner_user_id=%s",(recording_id,owner_id)).fetchone();
     if not row: raise RuntimeError("RECORDING_NOT_FOUND")
     source=Path(storage_root)/Path(row[0]).name
-    with tempfile.TemporaryDirectory() as temp:
-        files,step=chunks(source,Path(temp));all_segments=[]
-        for i,file in enumerate(files): all_segments.extend(transcribe(file,i*step))
+    downloaded=None
+    if str(row[0]).startswith(("https://", "http://")):
+        suffix=Path(urllib.parse.urlparse(row[0]).path).suffix or ".bin"
+        downloaded=Path(tempfile.mktemp(suffix=suffix));urllib.request.urlretrieve(row[0],downloaded);source=downloaded
+    try:
+        with tempfile.TemporaryDirectory() as temp:
+            files,step=chunks(source,Path(temp));all_segments=[]
+            for i,file in enumerate(files): all_segments.extend(transcribe(file,i*step))
+    finally:
+        if downloaded: downloaded.unlink(missing_ok=True)
     with conn.transaction():
         conn.execute("DELETE FROM transcript_segments WHERE recording_id=%s",(recording_id,))
         for i,s in enumerate(all_segments): conn.execute("INSERT INTO transcript_segments(recording_id,owner_user_id,segment_index,start_seconds,end_seconds,speaker_label,text) VALUES(%s,%s,%s,%s,%s,%s,%s)",(recording_id,owner_id,i,s["startSeconds"],s["endSeconds"],s.get("speakerLabel"),s["text"]))
