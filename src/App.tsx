@@ -21,6 +21,6 @@ export default function App() {
   useEffect(() => { const onPop = () => setPath(getPath()); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop) }, [])
   if (authLoading) return <div className="auth-loading"><div className="brand"><span className="brand-mark">SL</span><span>Suduq Learn</span></div><span>Loading your private workspace…</span></div>
   if (!user) return <AuthPage onAuthenticated={setUser} />
-  const content = path === '/' ? <Dashboard navigate={navigate} /> : path === '/courses' ? <CoursesPage navigate={navigate} /> : path.startsWith('/course/') ? <CourseDetail courseId={path.split('/')[2]} navigate={navigate} /> : path === '/settings' ? <SettingsPage /> : <FeaturePage kind={path.slice(1)} navigate={navigate} />
+  const content = path === '/' ? <Dashboard navigate={navigate} user={user} /> : path === '/courses' ? <CoursesPage navigate={navigate} /> : path.startsWith('/course/') ? <CourseDetail courseId={path.split('/')[2]} navigate={navigate} /> : path === '/settings' ? <SettingsPage user={user} onUserUpdated={setUser} onLogout={() => { api.logout().finally(() => setUser(null)) }} /> : <FeaturePage kind={path.slice(1)} navigate={navigate} />
   return <Shell currentPath={path} navigate={navigate} user={user} onLogout={() => { api.logout().finally(() => setUser(null)) }} theme={theme} toggleTheme={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{content}</Shell>
 }
