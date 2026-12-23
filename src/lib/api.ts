@@ -9,6 +9,7 @@ export const api = {
   updateProfile: (input: { displayName: string; institution: string; timezone: string }) => request<{ user: SessionUser }>('/api/v1/me', { method: 'PATCH', body: JSON.stringify(input) }),
   courses: () => request<{ courses: CourseSummary[] }>('/api/v1/courses'),
   createCourse: (input: { code: string; title: string; examAt?: string }) => request<{ course: CourseSummary }>('/api/v1/courses', { method: 'POST', body: JSON.stringify(input) }),
+  deleteCourse: (courseId: string) => request<void>(`/api/v1/courses/${courseId}`, { method: 'DELETE' }),
   login: (email: string, password: string) => request<{ user: SessionUser }>('/api/v1/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   register: (input: { email: string; password: string; displayName: string; institution: string }) => request<{ user: SessionUser }>('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(input) }),
   recover: (email: string) => request<{ accepted: boolean }>('/api/v1/auth/password-recovery', { method: 'POST', body: JSON.stringify({ email }) }),
