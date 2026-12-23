@@ -1,5 +1,7 @@
 export type SessionUser = { id: string; email: string; displayName: string; institution: string | null; timezone: string }
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787'
+// Production uses the same-origin Vercel proxy so the session cookie is first-party.
+// Local development can still point directly at the Go API.
+const API_BASE = import.meta.env.PROD ? '' : (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8787')
 export const apiBase = API_BASE
 async function request<T>(path: string, init: RequestInit = {}) { const headers = new Headers(init.headers); if (!(init.body instanceof FormData)) headers.set('Content-Type','application/json'); const response = await fetch(`${API_BASE}${path}`, { ...init, credentials: 'include', headers }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.error?.code ?? 'REQUEST_FAILED'); return payload.data as T }
 export const api = {
