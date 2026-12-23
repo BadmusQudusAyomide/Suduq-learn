@@ -122,7 +122,9 @@ func (s *Local) uploadCloudinary(file multipart.File, filename, resourceType str
 	folder := "suduq-learn"
 	publicID := strings.TrimSuffix(filepath.Base(filename), filepath.Ext(filename)) + "-" + timestamp + "-" + randomHex()
 	if resourceType == "raw" { publicID += filepath.Ext(filename) }
-	params := "folder=" + url.QueryEscape(folder) + "&public_id=" + url.QueryEscape(publicID) + "&timestamp=" + timestamp
+	// Cloudinary signs the raw parameter values. URL encoding belongs to the
+	// multipart form transport, not to the canonical signature string.
+	params := "folder=" + folder + "&public_id=" + publicID + "&timestamp=" + timestamp
 	h := sha1.Sum([]byte(params + s.apiSecret))
 	form := &bytes.Buffer{}
 	writer := multipart.NewWriter(form)
